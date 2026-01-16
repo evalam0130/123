@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水密隔艙原理：互動教學實驗室</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --success-color: #27ae60;
+            --wood-dark: #5d4037;
+            --wood-light: #d7ccc8;
+            --water-color: rgba(41, 128, 185, 0.85);
+            --bg-sky: linear-gradient(to bottom, #87CEEB 0%, #E0F7FA 100%);
+            --bg-sea: linear-gradient(to bottom, #1E88E5 0%, #0D47A1 100%);
+        }
+
+        body {
+            font-family: 'Segoe UI', "Microsoft JhengHei", sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f9;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* 標題區 */
+        header {
+            width: 100%;
+            background: #fff;
+            padding: 15px 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            text-align: center;
+            z-index: 10;
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; color: var(--primary-color); }
+        p.subtitle { margin: 5px 0 0; color: #666; font-size: 0.9rem; }
+
+        /* 主應用容器 */
+        .app-container {
+            display: flex;
+            width: 95%;
+            max-width: 1200px;
+            height: 80vh;
+            margin-top: 20px;
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+
+        /* 左側：模擬視窗 */
+        .simulation-view {
+            flex: 2;
+            position: relative;
+            background: var(--bg-sky);
+            overflow: hidden;
+            border-right: 2px solid #ddd;
+        }
+
+        /* 海平面與波浪 */
+        .sea-level {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 40%;
+            background: var(--bg-sea);
+            z-index: 1;
+        }
+
+        .wave {
+            position: absolute;
+            top: -20px;
+            width: 200%;
+            height: 40px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%231E88E5" fill-opacity="1" d="M0,192L48,197.3C96,203,192,213,288,229.3C384,245,480,267,576,250.7C672,235,768,181,864,181.3C960,181,1056,235,1152,234.7C1248,235,1344,181,1392,154.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+            background-size: 50% 100%;
+            animation: wave-move 10s linear infinite;
+        }
+
+        @keyframes wave-move {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* 船體容器 (用於移動和旋轉) */
+        .ship-wrapper {
+            position: absolute;
+            left: 50%;
+            top: 55%; /* 初始位置 */
+            transform: translate(-50%, -50%);
+            z-index: 2;
+            transition: transform 1s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* 船體結構 */
+        .hull {
+            width: 500px;
+            height: 140px;
+            background: var(--wood-dark);
+            border-radius: 10px 10px 100px 100px;
+            border: 5px solid #3e2723;
+            display: flex;
+            overflow: hidden; /* 關鍵：隱藏溢出的水 */
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        .hull::before {
+            content: "船首";
+            position: absolute;
+            right: 10px;
+            top: 5px;
+            color: rgba(255,255,255,0.5);
+            font-size: 0.8rem;
+            z-index: 5;
+        }
+
+        /* 隔艙 */
+        .compartment {
+            flex: 1;
+            border-right: 4px solid #3e2723; /* 隔板 Bulkhead */
+            background: var(--wood-light);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .compartment:last-child {
+            border-right: none;
+        }
+
+        .compartment-label {
+            position: absolute;
+            top: 10px;
+            font-weight: bold;
+            color: #5d4037;
+            opacity: 0.7;
+        }
+
+        /* 艙內的水 */
+        .water-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 0%;
+            background: var(--water-color);
+            transition: height 0.8s ease-in-out;
+            border-top: 2px solid rgba(255,255,255,0.5);
+        }
+
+        /* 破損點標記 */
+        .breach-marker {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, red 20%, transparent 30%);
+            border-radius: 50%;
+            animation: pulse 1s infinite;
+            display: none; /* 預設隱藏 */
+        }
+        
+        @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2); } }
+
+        /* 右側：控制與儀表板 */
+        .controls-panel {
+            flex: 1;
+            padding: 30px;
+            background: #fdfdfd;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        /* 控制組件樣式 */
+        .control-group {
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #eee;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .control-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: block;
+            color: var(--primary-color);
+        }
+
+        /* 切換按鈕 */
+        .toggle-container {
+            display: flex;
+            background: #eee;
+            border-radius: 25px;
+            padding: 3px;
+            position: relative;
+        }
+        
+        .toggle-btn {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            cursor: pointer;
+            border-radius: 22px;
+            transition: 0.3s;
+            z-index: 2;
+            font-weight: bold;
+            color: #777;
+        }
+
+        .toggle-btn.active {
+            color: white;
+            background: var(--accent-color);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* 滑桿 */
+        input[type=range] {
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: #d3d3d3;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--danger-color);
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 0 5px rgba(0,0,0,0.3);
+        }
+
+        /* 儀表板數據 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            display: block;
+        }
+        .stat-label { font-size: 0.8rem; color: #888; }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            color: white;
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        /* 說明文字區 */
+        .info-box {
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #555;
+            background: #e8f6f3;
+            padding: 15px;
+            border-left: 4px solid var(--success-color);
+            border-radius: 4px;
+        }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🚢 水密隔艙原理展示 (Watertight Compartments)</h1>
+    <p class="subtitle">比較古代「水密隔艙」與一般「開放式船艙」的抗沉性差異</p>
+</header>
+
+<div class="app-container">
+    <!-- 左側模擬區 -->
+    <div class="simulation-view">
+        <div class="ship-wrapper" id="ship">
+            <div class="hull">
+                <!-- 6個隔艙 -->
+                <div class="compartment">
+                    <span class="compartment-label">6</span>
+                    <div class="water-fill" id="w6"></div>
+                    <div class="breach-marker" id="b6"></div>
+                </div>
+                <div class="compartment">
+                    <span class="compartment-label">5</span>
+                    <div class="water-fill" id="w5"></div>
+                    <div class="breach-marker" id="b5"></div>
+                </div>
+                <div class="compartment">
+                    <span class="compartment-label">4</span>
+                    <div class="water-fill" id="w4"></div>
+                    <div class="breach-marker" id="b4"></div>
+                </div>
+                <div class="compartment">
+                    <span class="compartment-label">3</span>
+                    <div class="water-fill" id="w3"></div>
+                    <div class="breach-marker" id="b3"></div>
+                </div>
+                <div class="compartment">
+                    <span class="compartment-label">2</span>
+                    <div class="water-fill" id="w2"></div>
+                    <div class="breach-marker" id="b2"></div>
+                </div>
+                <div class="compartment">
+                    <span class="compartment-label">1</span>
+                    <div class="water-fill" id="w1"></div>
+                    <div class="breach-marker" id="b1"></div>
+                </div>
+            </div>
+        </div>
+        <div class="sea-level">
+            <div class="wave"></div>
+        </div>
+    </div>
+
+    <!-- 右側控制區 -->
+    <div class="controls-panel">
+        
+        <!-- 模式選擇 -->
+        <div class="control-group">
+            <span class="control-title">步驟 1：選擇船體結構</span>
+            <div class="toggle-container">
+                <div class="toggle-btn active" id="btn-modern" onclick="setMode(true)">✅ 水密隔艙設計</div>
+                <div class="toggle-btn" id="btn-traditional" onclick="setMode(false)">❌ 無隔艙設計</div>
+            </div>
+        </div>
+
+        <!-- 破壞模擬 -->
+        <div class="control-group">
+            <span class="control-title">步驟 2：模擬受損程度 (船頭撞擊)</span>
+            <input type="range" id="damage-slider" min="0" max="6" value="0" oninput="updateSim()">
+            <div style="display:flex; justify-content:space-between; margin-top:10px; color:#666; font-size:0.9rem;">
+                <span>完好</span>
+                <span id="damage-text" style="font-weight:bold; color:var(--danger-color)">0 個艙進水</span>
+            </div>
+        </div>
+
+        <!-- 即時儀表板 -->
+        <div class="control-group">
+            <span class="control-title">📊 航行狀態監測</span>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-value" id="buoyancy-val">100%</span>
+                    <span class="stat-label">剩餘浮力</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="tilt-val">0°</span>
+                    <span class="stat-label">船體傾斜角</span>
+                </div>
+            </div>
+            <div style="text-align:center; margin-top:15px;">
+                <span class="status-badge" id="status-badge" style="background:var(--success-color)">安全航行中</span>
+            </div>
+        </div>
+
+        <!-- 教學說明 -->
+        <div class="info-box" id="edu-text">
+            <b>💡 原理解析：</b><br>
+            請嘗試拖動滑桿。你會發現即使船頭 1-2 個艙進水，因為隔板的存在，水不會流到其他艙室，船雖然會傾斜，但仍有足夠浮力漂浮，爭取到救援時間。
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // 狀態變數
+    let hasCompartments = true;
+    let damageLevel = 0; // 0 to 6
+
+    // DOM 元素
+    const ship = document.getElementById('ship');
+    const slider = document.getElementById('damage-slider');
+    const damageText = document.getElementById('damage-text');
+    const buoyancyVal = document.getElementById('buoyancy-val');
+    const tiltVal = document.getElementById('tilt-val');
+    const statusBadge = document.getElementById('status-badge');
+    const eduText = document.getElementById('edu-text');
+
+    // 切換模式函數
+    function setMode(isWatertight) {
+        hasCompartments = isWatertight;
+        
+        // 更新按鈕樣式
+        document.getElementById('btn-modern').className = isWatertight ? 'toggle-btn active' : 'toggle-btn';
+        document.getElementById('btn-traditional').className = !isWatertight ? 'toggle-btn active' : 'toggle-btn';
+
+        // 更新教學文字
+        if(isWatertight) {
+            eduText.innerHTML = "<b>💡 原理解析：</b><br>水密隔艙將船體分為獨立區域。即使部分區域進水，其他區域仍是乾燥的，提供「儲備浮力」。這就像竹子的節一樣，一節破了，整根竹子還是能浮在水面。";
+        } else {
+            eduText.innerHTML = "<b>⚠️ 危險警告：</b><br>在沒有隔艙的情況下（如早期的西方帆船或獨木舟），船體內部是相通的。一旦外殼破裂，水會迅速流向最低點並填滿整個船體，導致「自由液面效應」，船隻會迅速失去浮力並沉沒。";
+        }
+
+        // 重新計算
+        updateSim();
+    }
+
+    // 主模擬循環
+    function updateSim() {
+        damageLevel = parseInt(slider.value);
+        damageText.innerText = damageLevel === 0 ? "完好無損" : `${damageLevel} 個艙進水`;
+
+        // 1. 更新進水視覺與紅點標記
+        // 注意：HTML結構中 1號艙在最右邊(船頭)，對應 w1
+        for (let i = 1; i <= 6; i++) {
+            const waterDiv = document.getElementById(`w${i}`);
+            const markerDiv = document.getElementById(`b${i}`);
+            
+            // 判斷是否顯示破損點
+            if (i <= damageLevel) {
+                markerDiv.style.display = 'block';
+            } else {
+                markerDiv.style.display = 'none';
+            }
+
+            // 判斷進水高度
+            if (hasCompartments) {
+                // 水密模式：只有受損的艙進水
+                waterDiv.style.height = (i <= damageLevel) ? "90%" : "0%";
+            } else {
+                // 無隔艙模式：只要有任何破洞(damageLevel > 0)，全船進水
+                // 為了視覺效果，我們讓它填滿
+                waterDiv.style.height = (damageLevel > 0) ? "90%" : "0%";
+            }
+        }
+
+        // 2. 物理計算 (簡化版)
+        let tiltAngle = 0;
+        let sinkDepth = 0; // pixels to translate Y
+        let buoyancy = 100;
+        let isSunk = false;
+
+        if (damageLevel === 0) {
+            // 安全狀態
+            tiltAngle = 0;
+            sinkDepth = 0;
+            buoyancy = 100;
+        } else {
+            if (!hasCompartments) {
+                // 無隔艙：災難性後果
+                // 只要有破洞，直接沉沒
+                buoyancy = 0;
+                sinkDepth = 250; // 沉入海平面以下
+                tiltAngle = 5; // 稍微失衡
+                isSunk = true;
+            } else {
+                // 有隔艙：根據進水艙數計算
+                // 每個艙進水損失約 16.6% 浮力
+                buoyancy = Math.max(0, 100 - (damageLevel * 16));
+                
+                // 船頭進水導致船頭下沉 (正角度旋轉)
+                // 角度隨進水量增加
+                tiltAngle = damageLevel * 4; 
+                
+                // 整體下沉深度
+                sinkDepth = damageLevel * 15;
+
+                // 臨界點判斷：假設超過 4 個艙進水就會沉沒
+                if (damageLevel >= 5) {
+                    isSunk = true;
+                    sinkDepth = 200;
+                    tiltAngle = 25; // 嚴重傾斜後沉沒
+                }
+            }
+        }
+
+        // 3. 更新船隻位置與角度
+        // 基礎位置是 translateY(-50%)，我們需要疊加沉沒深度
+        ship.style.transform = `translate(-50%, calc(-50% + ${sinkDepth}px)) rotate(${tiltAngle}deg)`;
+
+        // 4. 更新儀表板數據顯示
+        buoyancyVal.innerText = Math.round(buoyancy) + "%";
+        buoyancyVal.style.color = buoyancy < 50 ? "var(--danger-color)" : "var(--primary-color)";
+        
+        tiltVal.innerText = tiltAngle + "°";
+
+        // 5. 更新狀態徽章
+        if (damageLevel === 0) {
+            statusBadge.innerText = "✅ 安全航行中";
+            statusBadge.style.background = "var(--success-color)";
+        } else if (isSunk) {
+            statusBadge.innerText = "☠️ 船隻沉沒";
+            statusBadge.style.background = "black";
+        } else if (damageLevel <= 2) {
+            statusBadge.innerText = "⚠️ 局部受損 (可控)";
+            statusBadge.style.background = "var(--warning-color)";
+        } else {
+            statusBadge.innerText = "🔴 極度危險";
+            statusBadge.style.background = "var(--danger-color)";
+        }
+    }
+
+    // 初始化
+    setMode(true);
+</script>
+
+</body>
+</html>
